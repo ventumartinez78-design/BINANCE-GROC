@@ -1,56 +1,35 @@
-# Binance Volume + Sentiment Alerts (completo)
+# Binance → Telegram: señales de volumen y sentimiento
 
-Bot personal que combina:
+Bot personal que **solo envía señales a Telegram**. No opera ni ejecuta órdenes:
+tú abres cada señal a mano (cada mensaje trae un botón que abre el par en Binance).
 
-1. **Alertas de volumen** en todos los pares spot USDT de Binance
-2. **Fear & Greed Index** (alertas independientes + contexto en volumen)
-3. **Long/Short Ratio** de los top N futuros más líquidos
-4. **Funding Rate extremo** de **TODOS** los perpetuos USDT-M de Binance
+## Señales
 
-No ejecuta órdenes. Solo te avisa por Telegram para que decidas tú.
+1. **Volumen spot USDT**: se evalúa en cada actualización de la vela abierta (~2 s), sin esperar al cierre.
+2. **Funding extremo**: stream en vivo de todos los perpetuos USDT-M, agrupado en un solo mensaje.
+3. **Long/Short**: top N futuros por volumen, consulta cada 60 s.
+4. **Fear & Greed**: alertas en extremos + contexto en las señales de volumen.
 
-## Características principales
+## Velocidad
 
-- Notificaciones no bloqueantes
-- Precarga de historial → alertas desde el primer minuto
-- Filtro por liquidez 24h
-- Funding de todos los perpetuos en una sola llamada (`/premiumIndex`)
-- Long/Short limitado a los top N por volumen (por defecto 50) para no saturar rate limits
-- Cooldowns independientes por tipo de alerta
+- Cola de Telegram con prioridad (volumen primero) y workers en paralelo, conexión siempre caliente.
+- Reintento automático ante 429 de Telegram (respeta `retry_after`).
+- Variables: `TG_WORKERS` (4), `TG_TIMEOUT` (6 s), `TG_RETRIES` (3).
+- `orjson` y `uvloop` aceleran el procesamiento (opcionales).
+- En Railway, elige una región cercana a Binance (p. ej. Singapur) y que Binance no bloquee (errores 451/403 → cambia de región).
 
 ## Puesta en marcha (Railway)
 
 1. Crea el bot con @BotFather y guarda el token.
-2. Obtén tu chat ID (escribe al bot y usa @userinfobot).
-3. Sube esta carpeta a un repositorio de GitHub (sin `.env`).
+2. Obtén tu chat ID (@userinfobot).
+3. Sube esta carpeta a GitHub (sin `.env`).
 4. Railway → New Project → Deploy from GitHub.
-5. Añade las variables `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID`.
+5. Añade `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID`.
 6. Railway detecta el `Procfile` y ejecuta el worker.
 
-## Variables importantes (opcionales)
-
-### Volumen
-| Variable | Default | Descripción |
-|----------|---------|-------------|
-| `VOL_RATIO` | 3 | Multiplicador de volumen vs promedio |
-| `MIN_MOVE` | 0.02 | Subida mínima de la vela (2%) |
-| `MIN_QUOTE_VOL` | 50000 | Volumen mínimo en USDT |
-| `COOLDOWN` | 900 | Segundos entre alertas del mismo par |
-
-### Sentimiento
-| Variable | Default | Descripción |
-|----------|---------|-------------|
-| `FNG_EXTREME_FEAR` | 25 | Umbral Extreme Fear |
-| `FNG_EXTREME_GREED` | 75 | Umbral Extreme Greed |
-| `LS_TOP_N` | 50 | Cuántos futuros monitorear en Long/Short |
-| `LS_LONG_THRESHOLD` | 0.70 | % long extremo |
-| `LS_SHORT_THRESHOLD` | 0.70 | % short extremo |
-| `FUNDING_THRESHOLD` | 0.001 | Funding extremo (±0.1%) |
-| `FUNDING_COOLDOWN` | 7200 | Cooldown por símbolo (2 h) |
+Todas las demás variables son opcionales: ver `_env.example`.
 
 ## Notas
 
-- Funding se obtiene de **todos** los perpetuos USDT-M de una sola vez.
-- Long/Short se limita a los top N por volumen para respetar rate limits y mantener calidad de señal.
-- Si Railway está en región bloqueada por Binance (errores 451/403), cambia la región del servicio.
-- Las alertas no son recomendaciones de inversión.
+- Los logs ya no muestran el token de Telegram.
+- Las señales no son recomendaciones de inversión.
